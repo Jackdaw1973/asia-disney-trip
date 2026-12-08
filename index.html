@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asia Disney Trip 2028 Planner</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <meta name="theme-color" content="#1B1F3B">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏰</text></svg>">
+    <style>
+        * { box-sizing: border-box; }
+        :root {
+            --bg: #f5f3ff; --card: #ffffff; --text: #1b1f3b; --muted: #5b6070; --border: #d5d8e4;
+            --accent: #4c2fa8; --accent-text: #ffffff; --gold: #f5b041;
+            --ok: #0b6b4a; --ok-bg: #e4f6ee; --warn: #8a5a00; --warn-bg: #fff3d6; --bad: #a11d1d; --bad-bg: #fde8e8;
+            --focus: #1a56db;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #0f1128; --card: #1b1f3b; --text: #eef0fa; --muted: #aab0c8; --border: #3a3f66;
+                --accent: #a99bff; --accent-text: #0f1128;
+                --ok: #6ee7b7; --ok-bg: #0f3a2c; --warn: #fcd34d; --warn-bg: #3d2f08; --bad: #fca5a5; --bad-bg: #4a1a1a;
+                --focus: #8ab4ff;
+            }
+        }
+        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; font-size: 16px; }
+        header { background: #1b1f3b; color: #fff; padding: 1rem; text-align: center; border-bottom: 3px solid var(--gold); }
+        header h1 { margin: 0 0 .25rem; font-size: 1.6rem; color: var(--gold); }
+        header .sub { margin: .25rem 0; color: #d9dcf0; font-size: .95rem; }
+        header .banner { margin: .5rem auto; max-width: 46rem; background: #3d2f08; color: #fcd34d; border-radius: 8px; padding: .4rem .7rem; font-size: .9rem; }
+        .countdown { display: flex; justify-content: center; gap: .6rem; margin: .5rem 0; }
+        .cd { background: #2d3158; border-radius: 10px; padding: .4rem .7rem; min-width: 4.2rem; }
+        .cd b { display: block; font-size: 1.6rem; color: var(--gold); font-variant-numeric: tabular-nums; }
+        .cd span { font-size: .75rem; color: #d9dcf0; }
+        .tabs { display: flex; gap: .3rem; overflow-x: auto; padding: .5rem 0 0; justify-content: flex-start; }
+        @media (min-width: 900px) { .tabs { justify-content: center; flex-wrap: wrap; } }
+        .tab { background: #2d3158; color: #fff; border: 2px solid transparent; border-radius: 8px 8px 0 0; padding: .6rem .9rem; font-size: .95rem; cursor: pointer; white-space: nowrap; min-height: 44px; }
+        .tab[aria-selected="true"] { background: var(--gold); color: #1b1f3b; font-weight: 600; }
+        main { max-width: 62rem; margin: 0 auto; padding: .75rem; }
+        .notice, .flash { margin: .5rem auto; max-width: 62rem; padding: .6rem .8rem; background: var(--warn-bg); color: var(--warn); border-radius: 8px; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1rem; margin: 0 0 1rem; }
+        h2 { margin: 0 0 .5rem; font-size: 1.25rem; }
+        h3 { margin: .8rem 0 .3rem; font-size: 1.05rem; }
+        .muted { color: var(--muted); font-size: .9rem; }
+        .big { font-size: 1.35rem; font-weight: 700; margin: .2rem 0; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .6rem; align-items: end; margin: .4rem 0; }
+        .grid.row { border-top: 1px solid var(--border); padding-top: .6rem; }
+        .wide { grid-column: 1 / -1; }
+        @media (min-width: 700px) { .grid .wide { grid-column: span 2; } }
+        .fld { display: flex; flex-direction: column; gap: .15rem; font-size: .85rem; color: var(--muted); }
+        .fld > span { font-weight: 600; }
+        input[type=text], input[type=number], input[type=date], input[type=time], select, textarea {
+            font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: .5rem .6rem; min-height: 44px; width: 100%;
+        }
+        textarea { min-height: 3.2rem; resize: vertical; }
+        input[type=checkbox] { width: 1.4rem; height: 1.4rem; flex: none; }
+        :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+        .chk { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
+        .btn { font: inherit; background: var(--accent); color: var(--accent-text); border: 0; border-radius: 8px; padding: .55rem .9rem; min-height: 44px; cursor: pointer; margin: .25rem .25rem .25rem 0; }
+        .btn.danger { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad); }
+        .filebtn { display: inline-flex; align-items: center; gap: .5rem; }
+        .filebtn input { width: auto; max-width: 14rem; color: inherit; }
+        .btns { display: flex; flex-wrap: wrap; align-items: center; }
+        .calc { margin: .3rem 0; }
+        .opt { border-top: 1px solid var(--border); padding-top: .5rem; margin-top: .5rem; }
+        .mixset { border: 1px solid var(--border); border-radius: 8px; margin: .75rem 0; padding: .25rem .75rem .75rem; }
+        .mixset legend { font-weight: 700; padding: 0 .35rem; }
+        .optlist { margin: .35rem 0 0; padding-left: 1.1rem; font-size: .85rem; }
+        .optlist li { margin-bottom: .35rem; }
+        .more { margin: .3rem 0; }
+        .more summary { cursor: pointer; min-height: 32px; color: var(--accent); }
+        .badge { display: inline-block; font-size: .78rem; font-weight: 700; border-radius: 999px; padding: .05rem .55rem; text-transform: uppercase; letter-spacing: .02em; }
+        .st-verified { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok); }
+        .st-indicative { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); }
+        .st-unverified { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad); }
+        .vline { font-size: .85rem; word-break: break-word; }
+        a { color: var(--accent); }
+        .pkgs { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .6rem; }
+        .pk { border: 1px solid var(--border); border-radius: 10px; padding: .6rem; }
+        .pk.plan { border-color: var(--accent); border-width: 2px; }
+        .pk h3 { margin: 0; }
+        .tablewrap { overflow-x: auto; }
+        table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+        th, td { border-bottom: 1px solid var(--border); padding: .4rem .5rem; text-align: left; vertical-align: top; }
+        thead th { background: var(--bg); position: sticky; top: 0; }
+        table.cmp td { text-align: right; white-space: nowrap; }
+        table.cmp tbody th { white-space: nowrap; }
+        tr.sum th, tr.sum td { font-weight: 700; }
+        tr.total th, tr.total td { border-top: 2px solid var(--text); }
+        .issues { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: .5rem .8rem .5rem 1.6rem; }
+        p.issues { padding-left: .8rem; }
+        .ok { background: var(--ok-bg); color: var(--ok); border-radius: 8px; padding: .5rem .8rem; }
+        .msg { min-height: 1.5rem; font-weight: 600; }
+        .okmsg { color: var(--ok); } .badmsg { color: var(--bad); }
+        .bar { height: 14px; background: var(--border); border-radius: 999px; overflow: hidden; }
+        .bar div { height: 100%; background: var(--ok); }
+        ul.ck { list-style: none; margin: 0; padding: 0; }
+        ul.ck li { display: flex; gap: .5rem; align-items: center; padding: .25rem 0; border-bottom: 1px solid var(--border); }
+        ul.ck li.done .cktext { text-decoration: line-through; color: var(--muted); }
+        ul.ck .cktext { flex: 1; min-width: 0; }
+        .fact { border-top: 1px solid var(--border); padding-top: .4rem; }
+        .fact h3 { margin-top: .3rem; }
+        .fact p { margin: .2rem 0; }
+        .legend { list-style: none; padding: 0; }
+        code { background: var(--bg); padding: 0 .3rem; border-radius: 4px; }
+        footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 1rem; }
+        .sr { position: absolute; left: -9999px; }
+        .skip { position: absolute; left: -9999px; }
+        .skip:focus { left: .5rem; top: .5rem; background: #fff; color: #000; padding: .5rem; z-index: 10; }
+        [hidden] { display: none !important; }
+        @media (max-width: 520px) { header h1 { font-size: 1.25rem; } .cd { min-width: 3.4rem; padding: .3rem .4rem; } .cd b { font-size: 1.25rem; } }
+        .update-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; gap: .75rem; align-items: center; justify-content: center; padding: .6rem 1rem; background: #1b1f3b; color: #fff; border-top: 3px solid var(--gold); }
+        .update-bar button { font: inherit; cursor: pointer; background: var(--gold); color: #1b1f3b; border: 2px solid var(--gold); border-radius: 8px; padding: .3rem .9rem; font-weight: 600; }
+        .update-bar button:focus-visible { outline: 3px solid #8ab4ff; outline-offset: 2px; }
+    </style>
+</head>
+<body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header id="header"></header>
+    <div id="notice" class="notice" role="status" hidden></div>
+    <div id="flash" class="flash" role="alert" hidden></div>
+    <main id="main">
+        <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview"></div>
+        <div id="panel-flights" role="tabpanel" aria-labelledby="tab-flights" hidden></div>
+        <div id="panel-hotels" role="tabpanel" aria-labelledby="tab-hotels" hidden></div>
+        <div id="panel-tickets" role="tabpanel" aria-labelledby="tab-tickets" hidden></div>
+        <div id="panel-itinerary" role="tabpanel" aria-labelledby="tab-itinerary" hidden></div>
+        <div id="panel-budget" role="tabpanel" aria-labelledby="tab-budget" hidden></div>
+        <div id="panel-checklist" role="tabpanel" aria-labelledby="tab-checklist" hidden></div>
+        <div id="panel-facts" role="tabpanel" aria-labelledby="tab-facts" hidden></div>
+        <div id="panel-data" role="tabpanel" aria-labelledby="tab-data" hidden></div>
+    </main>
+    <footer>Data stays in this browser. Use the Backup tab to export a copy. No account, no tracking, no network requests.</footer>
+    <noscript><p class="notice">This planner needs JavaScript.</p></noscript>
+    <script src="js/data.js"></script>
+    <script src="js/logic.js"></script>
+    <script src="js/render.js"></script>
+    <script src="js/actions.js"></script>
+    <script>initApp();</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "id": "./index.html",
+  "name": "Asia Disney Trip Planner",
+  "short_name": "Asia Disney",
+  "description": "Plan and budget a Tokyo, Shanghai and Hong Kong Disney trip, with mix-and-match options",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0F1128",
+  "theme_color": "#1B1F3B",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
