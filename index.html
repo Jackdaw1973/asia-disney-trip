@@ -70,6 +70,9 @@
         .optlist li { margin-bottom: .35rem; }
         .more { margin: .3rem 0; }
         .more summary { cursor: pointer; min-height: 32px; color: var(--accent); }
+        .typ { display: inline-block; font-size: .78rem; font-weight: 700; border-radius: 999px; padding: .05rem .55rem; text-transform: uppercase; border: 1px solid var(--border); }
+        .typ-park { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+        .typ-cruise { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
         .badge { display: inline-block; font-size: .78rem; font-weight: 700; border-radius: 999px; padding: .05rem .55rem; text-transform: uppercase; letter-spacing: .02em; }
         .st-verified { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok); }
         .st-indicative { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); }
@@ -124,6 +127,7 @@
         <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview"></div>
         <div id="panel-flights" role="tabpanel" aria-labelledby="tab-flights" hidden></div>
         <div id="panel-hotels" role="tabpanel" aria-labelledby="tab-hotels" hidden></div>
+        <div id="panel-cruise" role="tabpanel" aria-labelledby="tab-cruise" hidden></div>
         <div id="panel-tickets" role="tabpanel" aria-labelledby="tab-tickets" hidden></div>
         <div id="panel-itinerary" role="tabpanel" aria-labelledby="tab-itinerary" hidden></div>
         <div id="panel-budget" role="tabpanel" aria-labelledby="tab-budget" hidden></div>
@@ -135,6 +139,7 @@
     <noscript><p class="notice">This planner needs JavaScript.</p></noscript>
     <script src="js/data.js"></script>
     <script src="js/logic.js"></script>
+    <script src="js/legacy.js"></script>
     <script src="js/render.js"></script>
     <script src="js/actions.js"></script>
     <script>initApp();</script>

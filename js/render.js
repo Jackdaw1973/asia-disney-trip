@@ -1,5 +1,5 @@
 // Rendering. Every user-entered value goes through esc() before it is placed in HTML.
-const TABS = [['overview', 'Overview'], ['flights', 'Flights'], ['hotels', 'Hotels'], ['tickets', 'Park tickets'], ['itinerary', 'Itinerary'], ['budget', 'Budget'], ['checklist', 'Checklist'], ['facts', 'Facts and sources'], ['data', 'Backup']];
+const TABS = [['overview', 'Overview'], ['flights', 'Flights'], ['hotels', 'Hotels'], ['cruise', 'Disney cruise'], ['tickets', 'Park tickets'], ['itinerary', 'Itinerary'], ['budget', 'Budget'], ['checklist', 'Checklist'], ['facts', 'Facts and sources'], ['data', 'Backup']];
 let activeTab = 'overview';
 
 function esc(s) {
@@ -63,6 +63,7 @@ function renderHeader() {
         '<div class="countdown" role="timer" aria-label="Time until departure"><div class="cd"><b id="cd-d">-</b><span>days</span></div><div class="cd"><b id="cd-h">-</b><span>hours</span></div><div class="cd"><b id="cd-m">-</b><span>minutes</span></div><div class="cd"><b id="cd-s">-</b><span>seconds</span></div></div>' +
         '<p class="sub" id="cd-sub"></p>' +
         '<p class="banner">Planning only. Nothing is booked. Prices are 2026/27 figures seen on ' + esc(CHECKED) + '; no 2028 prices exist yet.</p>' +
+        '<p class="banner" data-cruise-banner>Cruise: the sailing date (' + esc(fmtDate(appData.cruise.sailDate)) + '), the fares and every 2028 cruise fact are reference figures from the 2027 pattern and 2026/27 fares. 2028 sailings are not on sale (latest on sale Thu 30 Dec 2027). Edit them on the Disney cruise tab.</p>' +
         '<div class="tabs" role="tablist" aria-label="Planner sections">' + tabs + '</div>';
 }
 function renderCountdown() {
@@ -109,7 +110,7 @@ function renderOverview() {
             inputHtml('stays', s.id, 'country', s.country, 'Country') +
             inputHtml('stays', s.id, 'nights', s.nights, 'Hotel nights', { type: 'number', t: 'i', min: 0, step: 1, inputmode: 'numeric' }) +
             selectHtml('stays', s.id, 'cur', s.cur, CURRENCIES, 'Local currency') +
-            '<p class="calc"><span class="muted">Stay</span> <span data-stay-dates="' + esc(s.id) + '">' + esc(fmtDate(x.checkIn, false) + ' to ' + fmtDate(x.checkOut, false)) + '</span></p>' +
+            '<p class="calc"><span class="muted">Stay</span> <span data-stay-dates="' + esc(s.id) + '">' + esc(fmtDate(x.checkIn, false) + ' to ' + fmtDate(x.checkOut, false)) + '</span>' + (s.shipNights > 0 ? ' <span class="muted">(includes ' + esc(s.shipNights) + ' nights on the ship)</span>' : '') + '</p>' +
             '<div class="btns">' + (i > 0 ? btn('up-stay', s.id, 'Move up', '', 'Move ' + s.city + ' earlier') : '') + (i < d.stays.length - 1 ? btn('down-stay', s.id, 'Move down', '', 'Move ' + s.city + ' later') : '') + btn('del-stay', s.id, 'Remove', 'danger', 'Remove stop ' + s.city) + '</div></div>';
     }).join('');
     const q = d.openQuestions.map(x => '<div class="grid row">' + checkHtml('openQuestions', x.id, 'resolved', x.resolved, 'Resolved') + '<p class="wide">' + esc(x.text) + '</p>' + areaHtml('openQuestions', x.id, 'answer', x.answer, 'Your answer or notes', 2) + '</div>').join('');
@@ -125,7 +126,8 @@ function renderOverview() {
         '<section class="card"><h2>Route and nights</h2>' + route + btn('add-stay', '', 'Add stop') +
         '<p class="calc" id="night-summary">' + esc(nightSummary()) + '</p></section>' +
         '<section class="card"><h2>Checks</h2><div id="checks" aria-live="polite">' + renderChecks() + '</div></section>' +
-        '<section class="card"><h2>Date and route recommendation</h2><p><strong>' + esc(rec.verdict) + '</strong></p><p class="muted">This is shown separately. It has not changed the planner dates above.</p><ul>' + rec.reasons.map(r => '<li>' + esc(r) + '</li>').join('') + '</ul><h3>Watch-points</h3><ul>' + rec.watch.map(r => '<li>' + esc(r) + '</li>').join('') + '</ul></section>' +
+        '<section class="card"><h2>Main risks</h2><ul data-risks>' + REFERENCE.risks.map(r => '<li><strong>' + esc(r.title) + '.</strong> ' + esc(r.text) + ' ' + badge(r.status) + ' <span class="muted">checked ' + esc(REFERENCE.checked) + '</span> ' + sourceLinks(r.source) + '</li>').join('') + '</ul></section>' +
+        '<section class="card"><h2>Date and route recommendation</h2><p><strong>' + esc(rec.verdict) + '</strong></p><p class="muted">The agreed Option B3 plan, from the cruise report. Dates stay editable above.</p><ul>' + rec.reasons.map(r => '<li>' + esc(r) + '</li>').join('') + '</ul><h3>Watch-points</h3><ul>' + rec.watch.map(r => '<li>' + esc(r) + '</li>').join('') + '</ul></section>' +
         '<section class="card"><h2>Open questions</h2>' + q + btn('add-question', '', 'Add question') + '</section>';
 }
 function nightSummary() {
@@ -134,7 +136,8 @@ function nightSummary() {
     const hn = totalHotelNights(d);
     const first = d.flights[0];
     const air = first && isDate(first.depDate) && isDate(first.arrDate) ? diffDays(first.depDate, first.arrDate) : 0;
-    return hn + ' hotel nights' + (air > 0 ? ' + ' + air + ' night' + (air > 1 ? 's' : '') + ' on the outbound flight' : '') + '. ' + (isDate(start) && isDate(end) ? fmtDate(start) + ' to ' + fmtDate(end) + ', ' + (diffDays(start, end) + 1) + ' calendar days.' : '');
+    const sn = totalShipNights(d);
+    return hn + ' hotel nights' + (sn > 0 ? ' + ' + sn + ' night' + (sn > 1 ? 's' : '') + ' on the ship' : '') + (air > 0 ? ' + ' + air + ' night' + (air > 1 ? 's' : '') + ' on the outbound flight' : '') + '. ' + (isDate(start) && isDate(end) ? fmtDate(start) + ' to ' + fmtDate(end) + ', ' + (diffDays(start, end) + 1) + ' calendar days.' : '');
 }
 
 // ----- shared item controls -----
@@ -153,7 +156,7 @@ function gbpRange(o) {
 function renderFlights() {
     const d = appData;
     const n = partySize(d);
-    return '<section class="card"><h2>Flights</h2><p class="muted">Fares below are per person. Totals multiply by ' + n + '. No fare for Oct/Nov 2028 is on sale, so every fare is a 2026/27 reference price. Leg 4 is priced inside leg 1 because the sources only give return fares as a stand-in for an open-jaw ticket (London to Tokyo, Hong Kong to London).</p>' +
+    return '<section class="card"><h2>Flights</h2><p class="muted">Fares below are per person. Totals multiply by ' + n + '. No fare for Oct/Nov 2028 is on sale, so every fare is a 2026/27 reference price. The return flight (Singapore to London) is priced inside leg 1 because the sources only give return fares, used as a stand-in for the long-haul pair (London to Tokyo out, Singapore to London home). It is a stand-in return fare, not an open-jaw quote. Hong Kong to Singapore is economy only.</p>' +
         btn('add-flight', '', 'Add flight') + '</section>' +
         d.flights.map((f, i) => {
             const opts = d.flightOptions.filter(o => o.legId === f.id);
@@ -188,11 +191,15 @@ function renderHotels() {
         sd.map(x => {
             const s = x.stay;
             const opts = d.hotels.filter(h => h.stayId === s.id);
-            return '<section class="card"><h2>' + esc(s.city) + ': ' + esc(s.nights) + ' nights</h2><p class="calc">Stay: ' + esc(fmtDate(x.checkIn)) + ' to ' + esc(fmtDate(x.checkOut)) + '</p>' +
+            return '<section class="card"><h2>' + esc(s.city) + ': ' + esc(s.nights) + ' hotel nights</h2><p class="calc">Stay: ' + esc(fmtDate(x.checkIn)) + ' to ' + esc(fmtDate(x.checkOut)) + (s.shipNights > 0 ? ' (' + esc(s.shipNights) + ' of those nights are on the ship, so the hotel nights are not consecutive)' : '') + '</p>' + noBudgetNote(opts) +
                 '<div class="grid">' + selectHtml('stays', s.id, 'hotelOptionId', s.hotelOptionId || '', [['', 'No option chosen']].concat(opts.map(o => [o.id, o.tier + ', ' + o.type + ': ' + o.name])), 'Hotel option for the plan', { cls: 'wide' }) + '</div>' +
                 bookingControls('stays', s) + areaHtml('stays', s.id, 'notes', s.notes, 'Notes (confirmation number, address)', 2) +
                 '<h3>Hotel options</h3>' + opts.map(o => hotelOptionRow(o)).join('') + btn('add-hotel', s.id, 'Add hotel option') + '</section>';
         }).join('');
+}
+// A stop with no budget-level hotel: the Budget preset uses the Mid option instead.
+function noBudgetNote(opts) {
+    return opts.length && !opts.some(o => o.tier === 'budget') ? '<p class="muted" data-no-budget>No budget-level hotel is offered here. The Budget preset uses the Mid option.</p>' : '';
 }
 function moneyInputs(c, o, key, label) {
     return numHtml(c, o.id, key + '.amt', o[key] && o[key].amt, label) + selectHtml(c, o.id, key + '.cur', o[key] && o[key].cur, CURRENCIES, label + ' currency');
@@ -210,7 +217,7 @@ function hotelOptionRow(o) {
 function renderTickets() {
     const d = appData;
     const parks = Array.from(new Set(d.ticketOptions.map(o => o.park)));
-    return '<section class="card"><h2>Park tickets</h2><p class="muted">Adult prices per person for 2026/27 (no 2028 prices exist). Tokyo tickets are date-based. Shanghai tickets are real-name: bring the original passports. Premier Access is not included. Default budget: 4 park days, one 1-day ticket each. The "optional second day" itinerary entries need extra tickets.</p>' + btn('add-ticket', '', 'Add ticket') + '</section>' +
+    return '<section class="card"><h2>Park tickets</h2><p class="muted">Adult prices per person for 2026/27 (no 2028 prices exist). Tokyo tickets are date-based. Shanghai tickets are real-name: bring the original passports. Premier Access is not included. Default budget: 7 park days. Tokyo has 3 separate 1-day tickets (1 Disneyland, 2 DisneySea) because no multi-day Tokyo price is verified. Shanghai and Hong Kong have a 2-day ticket each.</p>' + btn('add-ticket', '', 'Add ticket') + '</section>' +
         d.tickets.map(t => {
             const opts = d.ticketOptions.filter(o => o.park === t.park);
             return '<section class="card"><h2>' + esc(t.park) + '</h2><div class="grid">' +
@@ -230,13 +237,51 @@ function ticketOptionRow(o) {
 }
 
 // ----- itinerary -----
+function weekdayOf(date) { return isDate(date) ? WEEKDAYS[new Date(date + 'T00:00:00Z').getUTCDay()] : ''; }
+function typeBadge(t) { return t ? '<span class="typ typ-' + esc(t) + '">' + esc(t) + '</span>' : '<span class="muted">-</span>'; }
 function renderItinerary() {
     const d = appData;
-    return '<section class="card"><h2>Itinerary</h2><p class="muted">Edit any entry. Each day has a notes field. Entries are saved as you type.</p>' + btn('add-day', '', 'Add day') + '</section>' +
+    const table = '<div class="tablewrap"><table data-itin-table><thead><tr><th scope="col">Day</th><th scope="col">Date</th><th scope="col">Weekday</th><th scope="col">City</th><th scope="col">Type</th><th scope="col">Plan</th><th scope="col">Overnight</th></tr></thead><tbody>' +
+        d.itinerary.map((e, i) => '<tr><th scope="row">' + (i + 1) + '</th><td>' + esc(fmtDate(e.date, false)) + '</td><td>' + esc(weekdayOf(e.date)) + '</td><td>' + esc(e.city) + '</td><td>' + typeBadge(e.type) + '</td><td>' + esc(e.title) + '</td><td>' + esc(e.overnight) + '</td></tr>').join('') +
+        '</tbody></table></div>';
+    return '<section class="card"><h2>Itinerary: Option B3, cruise last</h2><p class="muted">Day types: <strong>park</strong> is a Disney park day, <strong>city</strong> a full non-park day, <strong>cruise</strong> is boarding, at sea or leaving the ship, <strong>travel</strong> is a flight day. The cruise days (6 to 9 Nov) are reference dates: ' + esc(REFERENCE.cruiseNotice) + '</p>' + table + '</section>' +
+        '<section class="card"><h2>Edit the days</h2><p class="muted">Edit any entry. Each day has a notes field. Entries are saved as you type. The table above follows your edits.</p>' + btn('add-day', '', 'Add day') + '</section>' +
         d.itinerary.map((e, i) => '<section class="card day"><h3>Day ' + (i + 1) + ': ' + esc(fmtDate(e.date)) + '</h3><div class="grid">' +
-            inputHtml('itinerary', e.id, 'date', e.date, 'Date', { type: 'date' }) + inputHtml('itinerary', e.id, 'title', e.title, 'Title', { cls: 'wide' }) + '</div>' +
+            inputHtml('itinerary', e.id, 'date', e.date, 'Date', { type: 'date' }) + inputHtml('itinerary', e.id, 'title', e.title, 'Title', { cls: 'wide' }) +
+            inputHtml('itinerary', e.id, 'city', e.city, 'City') + selectHtml('itinerary', e.id, 'type', e.type, [['', 'Not set']].concat(ITIN_TYPES), 'Day type') + inputHtml('itinerary', e.id, 'overnight', e.overnight, 'Overnight') + '</div>' +
             areaHtml('itinerary', e.id, 'desc', e.desc, 'Plan', 3) + areaHtml('itinerary', e.id, 'notes', e.notes, 'Notes for this day', 2) +
             '<div class="btns">' + btn('del-day', e.id, 'Remove day', 'danger', 'Remove day ' + (i + 1)) + '</div></section>').join('');
+}
+
+// ----- cruise -----
+// Cost of one cabin for the whole party in GBP, rounded the same way as the totals. Null if the fare is empty.
+function cruiseGbp(d, o) {
+    const cc = cruiseCost(d, o);
+    if (!cc) return null;
+    const l = mkLine(d, 'cruise', '', { amt: cc.low, cur: cc.cur }, { amt: cc.high, cur: cc.cur }, o.id, true);
+    return { low: l.low, high: l.high, cc: cc };
+}
+function renderCruise() {
+    const d = appData, c = d.cruise;
+    const cs = stayDates(d).find(x => x.stay.shipNights > 0);
+    const end = isDate(c.sailDate) ? addDays(c.sailDate, Math.floor(Number(c.nights) || 0)) : '';
+    const cabins = d.cruiseOptions.map(o => {
+        const g = cruiseGbp(d, o);
+        return '<div class="opt" data-cabin="' + esc(o.id) + '"><h3>' + esc(o.cabin) + '</h3><div class="grid">' +
+            numHtml('cruiseOptions', o.id, 'fare', o.fare, 'Fare for two adults sharing (USD, before gratuities)') + '</div>' +
+            '<p class="calc">' + (g ? 'Low ' + esc(fmtGBP(g.low)) + ' (fare plus ' + esc(fmtLocal({ amt: g.cc.gratuities, cur: g.cc.cur })) + ' gratuities) to high ' + esc(fmtGBP(g.high)) + ' (' + esc(String(c.highMultiplier)) + ' x fare plus gratuities) for ' + partySize(d) + ' ' + (partySize(d) === 1 ? 'person' : 'people') + '. The high case is an illustrative planning allowance, not a price.' : 'No fare entered, so this cabin is not priced.') + ' ' + verifyLine(o) + '</p>' + sourceEditor('cruiseOptions', o) + '</div>';
+    }).join('');
+    const chosen = byId(d.cruiseOptions, c.optionId);
+    return '<section class="card"><h2>Disney Adventure cruise, ' + esc(c.nights) + ' nights</h2><p class="issues" data-cruise-notice>' + esc(REFERENCE.cruiseNotice) + '</p>' +
+        '<p>' + esc(c.ship) + ' round trip from ' + esc(c.port) + '. ' + esc(c.nights) + ' nights only (the 4-night sailings and the inside cabin are not offered). Two adults sharing a stateroom, with gratuities. The cabin used in the plan is chosen in the Budget tab (Mix and match): ' + esc(chosen ? chosen.cabin : 'none') + '.</p>' +
+        '<div class="grid">' + inputHtml('cruise', '', 'sailDate', c.sailDate, 'Sailing date (reference, edit when 2028 sailings are published)', { type: 'date', cls: 'wide' }) + '</div>' +
+        '<p class="calc" data-sail-dates>Sails ' + esc(fmtDate(c.sailDate)) + ', back in Singapore ' + esc(fmtDate(end)) + (cs ? '. Singapore stay ' + esc(fmtDate(cs.checkIn, false)) + ' to ' + esc(fmtDate(cs.checkOut, false)) : '') + '.</p>' +
+        '<div class="grid">' + numHtml('cruise', '', 'gratuityPerNight', c.gratuityPerNight, 'Gratuities, USD per guest per night') + numHtml('cruise', '', 'highMultiplier', c.highMultiplier, 'High case multiplier (illustrative)', { min: 1 }) + '</div>' +
+        '<p class="muted">Gratuities: US$16 per guest per night (Disney Cruise Line FAQ, verified for the amount; 2028 level unverified). The fares are the lowest published fares in 2026/27 from an independent guide (indicative), converted at 1 GBP = ' + esc(String(d.fx.rates.USD)) + ' USD. Fares include taxes, port fees and government charges. Not included: alcohol, specialty dining, Wi-Fi, spa, most room service and any card fee.</p>' +
+        cabins +
+        bookingControls('cruise', c) + areaHtml('cruise', 'cruise', 'notes', c.notes, 'Notes (booking reference, port arrival time)', 2) + '</section>' +
+        '<section class="card"><h2>When Disney publishes 2028 sailings</h2><ol><li>Find a 3-night Disney Adventure sailing that fits the Singapore days (the plan expects a Monday sailing, back on Thursday).</li><li>Enter the real sailing date above and the real fare for your cabin.</li><li>If the date differs from Mon 6 Nov, move the dates in the Overview and the itinerary so the Singapore hotel nights match. The Checks panel flags a sailing outside the Singapore stay.</li></ol></section>' +
+        '<section class="card"><h2>Main risks</h2><ul>' + REFERENCE.risks.map(r => '<li><strong>' + esc(r.title) + '.</strong> ' + esc(r.text) + ' ' + badge(r.status) + ' <span class="muted">checked ' + esc(REFERENCE.checked) + '</span> ' + sourceLinks(r.source) + '</li>').join('') + '</ul></section>';
 }
 
 // ----- budget -----
@@ -257,7 +302,7 @@ function renderBudgetLive() {
     const arows = ar +
         '<tr><th scope="row">Contingency</th><td>' + esc(fmtGBP(a.contingency.est)) + '</td><td>' + esc(fmtGBP(a.contingency.actual)) + '</td><td>' + esc(fmtGBP(a.contingency.forecast)) + '</td></tr>' +
         '<tr class="sum total"><th scope="row">Total</th><td data-est-total>' + esc(fmtGBP(a.total.est)) + '</td><td data-actual-total>' + esc(fmtGBP(a.total.actual)) + '</td><td data-forecast-total>' + esc(fmtGBP(a.total.forecast)) + '</td></tr>';
-    const unp = tot.plan.unpriced.length ? '<p class="issues">Not priced in My plan: ' + esc(tot.plan.unpriced.filter(l => l.cat === 'flights' || l.cat === 'hotels' || l.cat === 'tickets').map(l => l.label).join('; ') || 'none') + '. These count as zero.</p>' : '';
+    const unp = tot.plan.unpriced.length ? '<p class="issues">Not priced in My plan: ' + esc(tot.plan.unpriced.filter(l => l.cat === 'flights' || l.cat === 'hotels' || l.cat === 'cruise' || l.cat === 'tickets').map(l => l.label).join('; ') || 'none') + '. These count as zero.</p>' : '';
     const detail = keys.map(k => {
         const x = tot[k];
         const label = k === 'plan' ? 'My plan' : d.packages[k].label;
@@ -266,7 +311,7 @@ function renderBudgetLive() {
             '</tbody></table></div></details>';
     }).join('');
     return '<section class="card"><h2>Budget, Mid and Premium side by side</h2><div class="tablewrap"><table class="cmp"><thead>' + head + '</thead><tbody>' + rows + sum + '</tbody></table></div>' + unp +
-        '<p class="muted">Each package column shows what the matching preset would set: one flight option per leg, one hotel option per stop, a food level, local transport on and a 1-day ticket per park. Presets only set the choices, and extras are never part of a preset. Ranges run from the low to the high figure in the sources. Totals are worked out from unrounded local prices and can differ from the facts report by under \u00a320, because the report rounded each daily figure to whole pounds.</p></section>' +
+        '<p class="muted">Each package column shows what the matching preset would set: one flight option per leg, one hotel option per stop, a cabin, a food level, local transport on and the default tickets (1-day in Tokyo, 2-day in Shanghai and Hong Kong). There is no budget Singapore hotel, so the Budget column uses the Mid Singapore hotel. Presets only set the choices, and extras are never part of a preset. Ranges run from the low to the high figure in the sources. Totals are worked out from unrounded local prices and can differ from the facts report by under \u00a320, because the report rounded each daily figure to whole pounds.</p></section>' +
         '<section class="card"><h2>Estimated versus actual (My plan)</h2><div class="tablewrap"><table class="cmp"><thead><tr><th scope="col">Category</th><th scope="col">Estimate (middle of range)</th><th scope="col">Actual</th><th scope="col">Forecast</th></tr></thead><tbody>' + arows + '</tbody></table></div>' +
         '<p class="muted">Actual adds up items marked booked that have a cost entered, plus the spending figures below. Forecast uses the actual for booked items and the estimate for the rest.</p></section>' +
         '<section class="card"><h2>Package detail</h2>' + detail + '</section>';
@@ -299,9 +344,12 @@ function renderMix() {
     }).join('');
     const hotels = d.stays.map(s => {
         const opts = d.hotels.filter(h => h.stayId === s.id);
-        return '<div class="opt"><div class="grid">' + selectHtml('stays', s.id, 'hotelOptionId', s.hotelOptionId || '', [['', 'None (not included)']].concat(opts.map(o => [o.id, o.tier + ', ' + o.type + ': ' + o.name + ' (' + gbpRange(o) + ' per night)'])), 'Hotel in ' + s.city + ' (' + s.nights + ' nights)', { cls: 'wide' }) + '</div>' +
+        return '<div class="opt"><div class="grid">' + selectHtml('stays', s.id, 'hotelOptionId', s.hotelOptionId || '', [['', 'None (not included)']].concat(opts.map(o => [o.id, o.tier + ', ' + o.type + ': ' + o.name + ' (' + gbpRange(o) + ' per night)'])), 'Hotel in ' + s.city + ' (' + s.nights + ' nights)', { cls: 'wide' }) + '</div>' + noBudgetNote(opts) +
             optList(opts.map(o => optRow(o.name, gbpRange(o) + ' per night, room for two', o))) + '</div>';
     }).join('');
+    const cruise = '<div class="opt"><div class="grid">' + selectHtml('cruise', '', 'optionId', d.cruise.optionId || '', [['', 'None (not included)']].concat(d.cruiseOptions.map(o => { const g = cruiseGbp(d, o); return [o.id, o.cabin + ' (' + (g ? fmtRange(g.low, g.high) : 'no fare') + ' for the party)']; })), 'Cabin, ' + d.cruise.nights + '-night Disney Adventure cruise, two adults sharing, with gratuities', { cls: 'wide' }) + '</div>' +
+        '<p class="muted" data-cruise-ref>Reference figures: the high case is 1.5 times the fare plus gratuities, an illustrative planning allowance, not a price. 2026/27 fares; no 2028 sailings are on sale. Edit the sailing date and fares on the Disney cruise tab.</p>' +
+        optList(d.cruiseOptions.map(o => { const g = cruiseGbp(d, o); return optRow(o.cabin, g ? fmtRange(g.low, g.high) + ' for ' + partySize(d) + ' (fare plus gratuities, reference)' : 'no fare', o); })) + '</div>';
     const tickets = d.tickets.map(t => {
         const opts = d.ticketOptions.filter(o => o.park === t.park);
         return '<div class="opt"><div class="grid">' + selectHtml('tickets', t.id, 'optionId', t.optionId || '', [['', 'None (not included)']].concat(opts.map(o => [o.id, o.kind + ' (' + (isNum(o.low.amt) ? gbpRange(o) + ' pp' : 'no price found') + ')'])), 'Tickets for ' + t.park + ' (' + t.qty + ')', { cls: 'wide' }) + '</div>' +
@@ -321,6 +369,7 @@ function renderMix() {
         '<div class="btns" role="group" aria-label="Presets">' + presets + '</div>' +
         '<fieldset class="mixset"><legend>Flights</legend>' + flights + '</fieldset>' +
         '<fieldset class="mixset"><legend>Hotels</legend>' + hotels + '</fieldset>' +
+        '<fieldset class="mixset"><legend>Disney cruise</legend>' + cruise + '</fieldset>' +
         '<fieldset class="mixset"><legend>Park tickets</legend>' + tickets + '</fieldset>' +
         '<fieldset class="mixset"><legend>Local transport</legend>' + transport + '</fieldset>' +
         '<fieldset class="mixset"><legend>Food</legend>' + food + '</fieldset></section>';
@@ -410,7 +459,7 @@ function renderData() {
 }
 
 // ----- all panels -----
-const RENDERERS = { overview: renderOverview, flights: renderFlights, hotels: renderHotels, tickets: renderTickets, itinerary: renderItinerary, budget: renderBudget, checklist: renderChecklist, facts: renderFacts, data: renderData };
+const RENDERERS = { overview: renderOverview, flights: renderFlights, hotels: renderHotels, cruise: renderCruise, tickets: renderTickets, itinerary: renderItinerary, budget: renderBudget, checklist: renderChecklist, facts: renderFacts, data: renderData };
 function renderAll() {
     renderHeader();
     TABS.forEach(t => {

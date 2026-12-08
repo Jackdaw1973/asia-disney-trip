@@ -11,7 +11,7 @@ function setPath(obj, path, val) {
     o[parts[parts.length - 1]] = val;
 }
 function targetFor(c, id) {
-    if (c === 'trip' || c === 'fx') return appData[c];
+    if (c === 'trip' || c === 'fx' || c === 'cruise') return appData[c];
     const arr = appData[c];
     return Array.isArray(arr) ? byId(arr, id) : null;
 }
@@ -132,7 +132,7 @@ const ACTIONS = {
     'preset': tier => { if (TIERS.indexOf(tier) >= 0) applyPreset(appData, tier); },
     'add-traveller': () => appData.travellers.push({ id: uid('t'), name: 'Traveller ' + (appData.travellers.length + 1), passport: 'Not confirmed' }),
     'del-traveller': id => { if (appData.travellers.length > 1) removeFrom('travellers', id); },
-    'add-stay': () => appData.stays.push({ id: uid('st'), foodTier: 'mid', transportOn: true, city: 'New stop', country: '', cur: 'GBP', nights: 2, hotelOptionId: null, booking: 'idea', actual: null, notes: '', transport: 0, transportSource: 'n/a', food: { budget: [0, 0], mid: [0, 0], premium: [0, 0] }, foodSource: 'n/a' }),
+    'add-stay': () => appData.stays.push({ id: uid('st'), foodTier: 'mid', transportOn: true, city: 'New stop', country: '', cur: 'GBP', nights: 2, shipNights: 0, hotelOptionId: null, booking: 'idea', actual: null, notes: '', transport: 0, transportSource: 'n/a', food: { budget: [0, 0], mid: [0, 0], premium: [0, 0] }, foodSource: 'n/a' }),
     'del-stay': id => { removeFrom('stays', id); appData.hotels = appData.hotels.filter(h => h.stayId !== id); },
     'up-stay': id => moveStay(id, -1),
     'down-stay': id => moveStay(id, 1),
@@ -146,7 +146,7 @@ const ACTIONS = {
     'del-ticket': id => removeFrom('tickets', id),
     'add-ticketopt': () => appData.ticketOptions.push({ id: uid('to'), park: 'New park', kind: '1-day', low: blankMoney('JPY'), high: blankMoney('JPY'), note: '', source: 'n/a', checked: new Date().toISOString().slice(0, 10), verification: 'unverified' }),
     'del-ticketopt': id => { removeFrom('ticketOptions', id); appData.tickets.forEach(t => { if (t.optionId === id) t.optionId = null; }); },
-    'add-day': () => { const l = appData.itinerary[appData.itinerary.length - 1]; appData.itinerary.push({ id: uid('it'), date: l && isDate(l.date) ? addDays(l.date, 1) : tripStart(appData), title: 'New day', desc: '', notes: '' }); },
+    'add-day': () => { const l = appData.itinerary[appData.itinerary.length - 1]; appData.itinerary.push({ id: uid('it'), date: l && isDate(l.date) ? addDays(l.date, 1) : tripStart(appData), city: '', type: '', overnight: '', title: 'New day', desc: '', notes: '' }); },
     'del-day': id => removeFrom('itinerary', id),
     'del-check': id => removeFrom('checklist', id),
     'add-question': () => appData.openQuestions.push({ id: uid('q'), text: 'New question', answer: '', resolved: false })

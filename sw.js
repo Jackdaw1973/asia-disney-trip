@@ -1,7 +1,7 @@
 // Service Worker for offline PWA support
-const CACHE_NAME = 'asia-disney-planner-v1';
+const CACHE_NAME = 'asia-disney-planner-v2';
 // Relative so the app also works from a sub-path. Required assets first, optional ones after.
-const REQUIRED = ['./', './index.html', './offline.html', './js/data.js', './js/logic.js', './js/render.js', './js/actions.js'];
+const REQUIRED = ['./', './index.html', './offline.html', './js/data.js', './js/logic.js', './js/legacy.js', './js/render.js', './js/actions.js'];
 const OPTIONAL = ['./manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
     e.waitUntil((async () => {

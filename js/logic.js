@@ -85,7 +85,8 @@ function stayDates(d) {
     let cur = d.flights.length ? d.flights[0].arrDate : '';
     return d.stays.map(s => {
         const checkIn = cur;
-        const checkOut = isDate(checkIn) ? addDays(checkIn, Math.max(0, Math.floor(Number(s.nights) || 0))) : '';
+        // A stop with shipNights (Singapore: the cruise) is occupied for its hotel nights plus the nights on the ship.
+        const checkOut = isDate(checkIn) ? addDays(checkIn, Math.max(0, Math.floor(Number(s.nights) || 0)) + Math.max(0, Math.floor(Number(s.shipNights) || 0))) : '';
         cur = checkOut;
         return { stay: s, checkIn: checkIn, checkOut: checkOut };
     });
@@ -93,12 +94,14 @@ function stayDates(d) {
 function tripStart(d) { return d.flights.length ? d.flights[0].depDate : ''; }
 function tripEnd(d) { const sd = stayDates(d); return sd.length ? sd[sd.length - 1].checkOut : ''; }
 function totalHotelNights(d) { return d.stays.reduce((a, s) => a + Math.max(0, Math.floor(Number(s.nights) || 0)), 0); }
+function totalShipNights(d) { return d.stays.reduce((a, s) => a + Math.max(0, Math.floor(Number(s.shipNights) || 0)), 0); }
 function shiftTrip(d, delta) {
     if (!delta) return;
     const mv = s => (isDate(s) ? addDays(s, delta) : s);
     d.flights.forEach(f => { f.depDate = mv(f.depDate); f.arrDate = mv(f.arrDate); });
     d.itinerary.forEach(e => { e.date = mv(e.date); });
     d.tickets.forEach(t => { t.date = mv(t.date); });
+    if (d.cruise && typeof d.cruise === 'object') d.cruise.sailDate = mv(d.cruise.sailDate);
 }
 
 // ---------- budget ----------
@@ -110,6 +113,16 @@ function mkLine(d, cat, label, lowM, highM, itemId, priced) {
         lowM: lowM, highM: highM,
         low: lo === null ? 0 : Math.round(lo), high: hi === null ? (lo === null ? 0 : Math.round(lo)) : Math.round(hi)
     };
+}
+// Cruise cost for the whole party in the cruise currency (USD). Low = fare plus gratuities. High = fare x multiplier plus gratuities, an illustrative planning allowance, not a price.
+// The fare is per stateroom (two adults sharing), so a stateroom is counted for every two travellers. Gratuities are per guest per night.
+function cruiseCost(d, o) {
+    const c = d.cruise;
+    if (!c || !o || !isNum(o.fare)) return null;
+    const n = partySize(d), cabins = Math.max(1, Math.ceil(n / 2)), nights = Math.max(0, Math.floor(Number(c.nights) || 0));
+    const grat = (Number(c.gratuityPerNight) || 0) * n * nights;
+    const mult = isNum(c.highMultiplier) && c.highMultiplier >= 1 ? c.highMultiplier : 1.5;
+    return { low: o.fare * cabins + grat, high: o.fare * cabins * mult + grat, cur: c.cur || 'USD', gratuities: grat, cabins: cabins, nights: nights };
 }
 function optionPrice(o) { return isNum(o && o.low) ? { low: o.low, high: isNum(o.high) ? o.high : o.low } : null; }
 // mode: 'budget' | 'mid' | 'premium' (use the package definition) or 'plan' (use the choices made in the planner)
@@ -134,6 +147,13 @@ function buildLines(d, mode) {
         const hi = o && o.high && isNum(o.high.amt) ? { amt: o.high.amt * nights * rooms, cur: o.high.cur } : lo;
         lines.push(mkLine(d, 'hotels', s.city + ', ' + nights + ' nights' + (o ? ', ' + o.name : ''), lo, hi, s.id, !!o && isNum(lo.amt)));
     });
+    if (d.cruise) {
+        const co = byId(d.cruiseOptions, pkg ? pkg.cruise : d.cruise.optionId);
+        if (co) {
+            const cc = cruiseCost(d, co);
+            lines.push(mkLine(d, 'cruise', d.cruise.ship + ', ' + d.cruise.nights + ' nights, ' + co.cabin + ', two adults sharing, with gratuities (reference fare, not a 2028 price)', { amt: cc ? cc.low : null, cur: d.cruise.cur || 'USD' }, { amt: cc ? cc.high : null, cur: d.cruise.cur || 'USD' }, d.cruise.id, !!cc));
+        }
+    }
     d.tickets.forEach(t => {
         const o = byId(d.ticketOptions, t.optionId);
         const q = Math.max(0, Math.floor(Number(t.qty) || 0));
@@ -157,7 +177,7 @@ function buildLines(d, mode) {
     }
     return lines;
 }
-const CATEGORIES = [['flights', 'Flights'], ['hotels', 'Hotels'], ['tickets', 'Park tickets'], ['transport', 'Local transport'], ['food', 'Food'], ['extras', 'Extras (your own estimates)']];
+const CATEGORIES = [['flights', 'Flights'], ['hotels', 'Hotels'], ['cruise', 'Disney cruise'], ['tickets', 'Park tickets'], ['transport', 'Local transport'], ['food', 'Food'], ['extras', 'Extras (your own estimates)']];
 // One-click preset: copies the package's choices into the plan. Extras, booking status and entered costs are left alone.
 function applyPreset(d, tier) {
     const pkg = d.packages[tier];
@@ -174,9 +194,10 @@ function applyPreset(d, tier) {
         s.transportOn = true;
     });
     d.tickets.forEach(t => {
-        const one = d.ticketOptions.find(o => o.park === t.park && o.kind === '1-day');
-        if (one) t.optionId = one.id;
+        const pick = d.ticketOptions.find(o => o.park === t.park && o.kind === (TICKET_KIND[t.park] || '1-day'));
+        if (pick) t.optionId = pick.id;
     });
+    if (d.cruise && pkg.cruise) d.cruise.optionId = pkg.cruise;
 }
 function computeTotals(d, mode) {
     const lines = buildLines(d, mode);
@@ -192,8 +213,8 @@ function computeTotals(d, mode) {
 // Estimated versus actual for the planner's own choices. Actual counts only items with status "booked" and a cost entered.
 function computeActuals(d) {
     const plan = computeTotals(d, 'plan');
-    const mid = id => { const l = plan.lines.find(x => x.itemId === id && (x.cat === 'flights' || x.cat === 'hotels' || x.cat === 'tickets' || x.cat === 'extras')); return l ? (l.low + l.high) / 2 : 0; };
-    const items = { flights: d.flights, hotels: d.stays, tickets: d.tickets, extras: d.extras || [] };
+    const mid = id => { const l = plan.lines.find(x => x.itemId === id && (x.cat === 'flights' || x.cat === 'hotels' || x.cat === 'cruise' || x.cat === 'tickets' || x.cat === 'extras')); return l ? (l.low + l.high) / 2 : 0; };
+    const items = { flights: d.flights, hotels: d.stays, cruise: d.cruise ? [d.cruise] : [], tickets: d.tickets, extras: d.extras || [] };
     const out = { cats: {} };
     Object.keys(items).forEach(cat => {
         const r = { est: 0, actual: 0, forecast: 0, booked: 0, count: items[cat].length };
@@ -249,6 +270,13 @@ function consistencyIssues(d) {
         const days = diffDays(start, end) + 1;
         if (days !== d.itinerary.length) out.push('The trip covers ' + days + ' calendar days but the itinerary has ' + d.itinerary.length + ' entries.');
     }
+    const cruiseStay = sd.find(x => Math.floor(Number(x.stay.shipNights) || 0) > 0);
+    if (d.cruise && d.cruise.optionId) {
+        if (!isDate(d.cruise.sailDate)) out.push('The cruise has no valid sailing date.');
+        else if (!cruiseStay) out.push('A cruise is chosen but no stop has nights on the ship.');
+        else if (isDate(cruiseStay.checkIn) && (d.cruise.sailDate < cruiseStay.checkIn || addDays(d.cruise.sailDate, Math.floor(Number(d.cruise.nights) || 0)) > cruiseStay.checkOut)) out.push('The cruise sails on ' + fmtDate(d.cruise.sailDate) + ' for ' + d.cruise.nights + ' nights but the ' + cruiseStay.stay.city + ' stay runs ' + fmtDate(cruiseStay.checkIn) + ' to ' + fmtDate(cruiseStay.checkOut) + '.');
+        if (cruiseStay && Math.floor(Number(cruiseStay.stay.shipNights) || 0) !== Math.floor(Number(d.cruise.nights) || 0)) out.push('The ' + cruiseStay.stay.city + ' stop has ' + cruiseStay.stay.shipNights + ' nights on the ship but the cruise is ' + d.cruise.nights + ' nights.');
+    }
     d.stays.forEach(s => {
         const o = byId(d.hotels, s.hotelOptionId);
         if (!o) out.push('No hotel option chosen for ' + s.city + '.');
@@ -286,6 +314,7 @@ function ensureShape(d) {
         ['flights', 'hotels'].forEach(k => { if (!d.packages[t][k] || typeof d.packages[t][k] !== 'object') d.packages[t][k] = {}; });
         if (!d.packages[t].foodTier) d.packages[t].foodTier = t;
         if (!d.packages[t].label) d.packages[t].label = def.packages[t].label;
+        if (d.packages[t].cruise === undefined) d.packages[t].cruise = def.packages[t].cruise;
     });
     ['travellers', 'stays', 'hotels', 'flights', 'flightOptions', 'tickets', 'ticketOptions', 'itinerary', 'checklist', 'openQuestions', 'checklistGroups'].forEach(k => {
         if (!Array.isArray(d[k])) d[k] = def[k];
@@ -295,6 +324,17 @@ function ensureShape(d) {
         const seen = {};
         d[k].forEach(x => { if (typeof x.id !== 'string' || !x.id || seen[x.id]) x.id = uid(k.slice(0, 3)); seen[x.id] = true; });
     });
+    // Cruise: 3-night sailings only, and no inside cabin (both were removed by decision), so hand-edited or imported data cannot bring them back.
+    if (!d.cruise || typeof d.cruise !== 'object' || Array.isArray(d.cruise)) d.cruise = def.cruise;
+    else Object.keys(def.cruise).forEach(k => { if (d.cruise[k] === undefined) d.cruise[k] = def.cruise[k]; });
+    d.cruise.id = 'cruise';
+    d.cruise.nights = def.cruise.nights;
+    if (!Array.isArray(d.cruiseOptions)) d.cruiseOptions = def.cruiseOptions;
+    d.cruiseOptions = d.cruiseOptions.filter(o => o && typeof o === 'object' && !/inside/i.test(String(o.cabin)));
+    d.cruiseOptions.forEach(o => { if (typeof o.id !== 'string' || !o.id) o.id = uid('cru'); o.fare = isNum(o.fare) ? o.fare : null; });
+    if (d.cruise.optionId && !byId(d.cruiseOptions, d.cruise.optionId)) d.cruise.optionId = null;
+    d.itinerary.forEach(e => { ['city', 'overnight'].forEach(k => { if (typeof e[k] !== 'string') e[k] = ''; }); if (ITIN_TYPES.indexOf(e.type) < 0) e.type = ''; });
+    d.stays.forEach(s => { s.shipNights = Number.isInteger(s.shipNights) && s.shipNights > 0 ? s.shipNights : 0; });
     if (!Array.isArray(d.extras)) d.extras = def.extras;
     d.extras = d.extras.filter(x => x && typeof x === 'object');
     d.extras.forEach(x => {
@@ -325,8 +365,11 @@ const MIGRATIONS = {
         if (d.extras === undefined) d.extras = makeDefaultExtras();
         if (d.trip && typeof d.trip === 'object') delete d.trip.foodTier;
         return d;
-    }
+    },
+    // 2 -> 3: the Disney cruise itinerary (Option B3). User entries are kept and defaults the user has not edited move to the new plan. See js/legacy.js.
+    3: function (d) { return migrateToCruisePlan(d); }
 };
+let migrationNotes = [];
 function migrateData(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('The data is not an object.');
     let d = raw;
@@ -357,8 +400,10 @@ function loadData() {
         try {
             const parsed = JSON.parse(raw);
             const before = Number.isInteger(parsed.schemaVersion) ? parsed.schemaVersion : 0;
-            if (before < SCHEMA_VERSION) { backupRaw(raw); loadNotice = 'Your saved data was upgraded from schema ' + before + ' to ' + SCHEMA_VERSION + '. The old copy is kept as a snapshot (Data tab).'; }
+            migrationNotes = [];
+            if (before < SCHEMA_VERSION) backupRaw(raw);
             d = migrateData(parsed);
+            if (before < SCHEMA_VERSION) loadNotice = 'Your saved data was upgraded from schema ' + before + ' to ' + SCHEMA_VERSION + '. The old copy is kept as a snapshot (Data tab). ' + migrationNotes.join(' ');
         } catch (e) {
             backupRaw(raw);
             loadNotice = 'Saved data could not be read (' + e.message + '). It is kept as a snapshot (Data tab) and the defaults are loaded.';
